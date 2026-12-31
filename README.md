@@ -33,15 +33,27 @@ money stays with whatever escrow or marketplace integrates it.
 
 ## Deployment (GenLayer Studio)
 
+Current deployment (with the expiry-bypass fix: appeals are rejected
+after `warranty_days`, and `decide()` re-checks claim age before any
+consensus round):
+
+- Contract: `0x60e1F4f43de89d66f66F2cFA535Ff8C6335ddb04`
+- Explorer: https://explorer-studio.genlayer.com/address/0x60e1F4f43de89d66f66F2cFA535Ff8C6335ddb04
+- Deploy tx: `0xfce9bca19190c5ce561cf7d7d6bd96cb8101c6171fe1b6ddcc2490ec1f4ac80c`
+  (FINALIZED)
+- Constructor: product `Phone X`, warranty terms
+  `Covers manufacturing defects. Excludes drops.`, warranty_days `365`.
+
+Previous pre-fix deployment (superseded; do not use):
+
 - Contract: `0xcBcD8A7610d08bf9Cf6542f74f2EE90922b6aDf0`
 - Explorer: https://explorer-studio.genlayer.com/address/0xcBcD8A7610d08bf9Cf6542f74f2EE90922b6aDf0
 - Deploy tx: `0x60b49ef47ee10dfa17d22ad010763997fa3776fa4a6b9a7682de633930525470`
-- Consensus accepted, execution finished with return, `get_state()`
-  verified live after deploy (status `open`, demo smartphone, 365 days).
 
 ## Tests
 
-`test_local.py` runs 13 logic checks with a stubbed GenLayer module:
-expiry guardrail, role checks, lifecycle order, label/payout consistency,
-and the one-appeal limit. The contract schema was also dry-run against
+`test_local.py` runs 20 logic checks with a stubbed GenLayer module:
+expiry guardrail (including the regression case where an expired claim
+plus appeal evidence must stay `not_covered`/0), role checks, lifecycle
+order, label/payout consistency, and the one-appeal limit. The contract schema was also dry-run against
 Studio (`gen_getContractSchemaForCode`) before deployment.
