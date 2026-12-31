@@ -125,6 +125,12 @@ class WarrantyClaimArbiter(gl.contract.Contract):
             raise gl.vm.UserError(f"{ERROR_EXPECTED} only a party can appeal")
         if self.status != "decided":
             raise gl.vm.UserError(f"{ERROR_EXPECTED} nothing to appeal yet")
+        if int(self.days_since_purchase) > int(self.warranty_days):
+            # Expiry is mandatory: an out-of-window claim can never be
+            # reopened by appeal evidence or a consensus round.
+            raise gl.vm.UserError(
+                f"{ERROR_EXPECTED} warranty expired, appeal not allowed"
+            )
         if int(self.appeals_used) >= 1:
             raise gl.vm.UserError(f"{ERROR_EXPECTED} appeal already used")
         if not evidence.strip():
@@ -137,6 +143,16 @@ class WarrantyClaimArbiter(gl.contract.Contract):
     def decide(self) -> None:
         if self.status not in ("responded", "appealed"):
             raise gl.vm.UserError(f"{ERROR_EXPECTED} not ready to decide")
+        if int(self.days_since_purchase) > int(self.warranty_days):
+            # Defense in depth: even if an expired claim somehow reaches
+            # decide() (e.g. appealed before this guard existed), expiry
+            # wins deterministically and no consensus round runs.
+            self.status = "decided"
+            self.verdict = "not_covered"
+            self.payout_percent = u256(0)
+            self.reason = "Claim filed after the warranty window expired."
+            self.clause = "warranty period"
+            return
 
         product = self.product
         terms = self.warranty_terms

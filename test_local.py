@@ -114,5 +114,39 @@ s2 = c2.get_state()
 check("expired decided", s2["status"] == "decided" and s2["verdict"] == "not_covered")
 check("expired payout 0", s2["payout_percent"] == 0)
 
+# Regression (Portal rejection 31 Dec 2026): expired claim + appeal
+# evidence + decide() must stay not_covered/0, never covered/100.
+stub.nondet.exec_prompt = lambda *a, **k: {
+    "label": "covered", "payout_percent": 100,
+    "clause": "defects", "reason": "Fault confirmed.",
+}
+expect_error("expired appeal rejected", lambda: c2.appeal("new evidence"))
+s2 = c2.get_state()
+check("expired stays not_covered", s2["verdict"] == "not_covered" and s2["payout_percent"] == 0)
+check("expired appeal not consumed", s2["appeals_used"] == 0)
+
+# Defense in depth: force an expired claim into appealed state (as the
+# pre-fix contract allowed) and confirm decide() still expires it
+# deterministically, even with no seller response on record.
+c2.status = "appealed"
+c2.appeal_evidence = "service report"
+c2.seller_response = ""
+c2.decide()
+s2 = c2.get_state()
+check("expired decide not_covered", s2["status"] == "decided" and s2["verdict"] == "not_covered")
+check("expired decide payout 0", s2["payout_percent"] == 0)
+
+# Boundary: claim exactly on the last warranty day is in-window and the
+# normal covered path still works.
+stub.message.sender_address = "0xSELLER"
+c3 = mod.WarrantyClaimArbiter("Tablet", "Covers manufacturing defects.", 365)
+stub.message.sender_address = "0xBUYER"
+c3.file_claim("Battery swelling", "photo", 365)
+check("last-day claim in window", c3.get_state()["status"] == "claimed")
+stub.message.sender_address = "0xSELLER"
+c3.respond("Checking", "")
+c3.decide()
+check("in-window covered path", c3.get_state()["verdict"] == "covered" and c3.get_state()["payout_percent"] == 100)
+
 # Validator rule: same label, payout within one bucket
 print(f"ALL {len(passed)} CHECKS PASSED: {', '.join(passed)}")
